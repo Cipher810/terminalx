@@ -35,7 +35,13 @@ import { useAccount } from "@/lib/account";
 import { cn } from "@/lib/cn";
 import { errorMessage, fs, skills } from "@/lib/api";
 import { invalidateLocalCommands } from "@/lib/localCommands";
-import { googlePluginAuth, type GoogleOAuthConfig, type GooglePluginAccount } from "@/lib/googlePluginAuth";
+import {
+  googlePluginAuth,
+  pluginApiKeys,
+  type GoogleOAuthConfig,
+  type GooglePluginAccount,
+  type PluginApiKeyAccount,
+} from "@/lib/googlePluginAuth";
 import {
   addMarketplacePlugin,
   removeMarketplacePlugin,
@@ -51,11 +57,13 @@ import {
   CONTEXT_TOKEN_BUDGET,
   DESIGN_CREATIVE_MEDIA_PLUGIN_NAMES,
   FEATURED,
+  SCIENCE_PLUGIN_NAMES,
   getPrimaryPluginCommand,
   resolvePluginDetail,
   type CatalogCategory,
   type CatalogItem,
   type FeaturedPlugin,
+  type PluginApiKeySpec,
   type PluginAuthConfig,
 } from "@/lib/pluginCatalog";
 import type { DiscoveredSkill, SkillDetail, SkillSource } from "@/types/skills";
@@ -207,6 +215,9 @@ export function SkillsView({ projectPath, initialAgent }: { projectPath: string 
   const [googleOAuthConfigBusy, setGoogleOAuthConfigBusy] = useState(false);
   const [googleAuthBusy, setGoogleAuthBusy] = useState(false);
   const [googleAuthError, setGoogleAuthError] = useState<string | null>(null);
+  const [apiKeyAccounts, setApiKeyAccounts] = useState<PluginApiKeyAccount[]>([]);
+  const [apiKeyBusyProvider, setApiKeyBusyProvider] = useState<string | null>(null);
+  const [apiKeyError, setApiKeyError] = useState<string | null>(null);
 
   const [pluginsOpen, setPluginsOpen] = useState(true);
   const [skillsOpen, setSkillsOpen] = useState(false);
@@ -232,6 +243,13 @@ export function SkillsView({ projectPath, initialAgent }: { projectPath: string 
       void Promise.resolve(googlePluginAuth.getOAuthConfig())
         .then((config) => {
           if (live && config) setGoogleOAuthConfig(config);
+        })
+        .catch(() => {});
+    }
+    if (typeof pluginApiKeys?.list === "function") {
+      void Promise.resolve(pluginApiKeys.list())
+        .then((keys) => {
+          if (live && Array.isArray(keys)) setApiKeyAccounts(keys);
         })
         .catch(() => {});
     }
@@ -315,6 +333,30 @@ export function SkillsView({ projectPath, initialAgent }: { projectPath: string 
       .then(() => invalidateLocalCommands())
       .catch(() => {});
   }, [enabledDesignCreativeMediaKey]);
+
+  // Sync managed Science SKILL.md files locally into ~/.claude and ~/.codex whenever enabled plugins change.
+  const enabledScienceKey = useMemo(() => {
+    const disabledSet = new Set(marketplaceState.disabled);
+    const active = marketplaceState.added
+      .filter((name) => SCIENCE_PLUGIN_NAMES.has(name) && !disabledSet.has(name))
+      .sort();
+    return active.join(",");
+  }, [marketplaceState.added, marketplaceState.disabled]);
+
+  const syncedScienceKeyRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (typeof googlePluginAuth?.syncScienceRuntime !== "function") return;
+    if (syncedScienceKeyRef.current === null && enabledScienceKey === "") {
+      syncedScienceKeyRef.current = "";
+      return;
+    }
+    if (syncedScienceKeyRef.current === enabledScienceKey) return;
+    syncedScienceKeyRef.current = enabledScienceKey;
+    const enabledList = enabledScienceKey ? enabledScienceKey.split(",") : [];
+    void Promise.resolve(googlePluginAuth.syncScienceRuntime(enabledList))
+      .then(() => invalidateLocalCommands())
+      .catch(() => {});
+  }, [enabledScienceKey]);
 
   useEffect(() => {
     let live = true;
@@ -647,6 +689,36 @@ export function SkillsView({ projectPath, initialAgent }: { projectPath: string 
     }
   };
 
+  const handleSaveApiKey = async (providerId: string, rawKey: string): Promise<boolean> => {
+    if (apiKeyBusyProvider || typeof pluginApiKeys?.save !== "function") return false;
+    setApiKeyBusyProvider(providerId);
+    setApiKeyError(null);
+    try {
+      const next = await pluginApiKeys.save(providerId, rawKey);
+      if (Array.isArray(next)) setApiKeyAccounts(next);
+      return true;
+    } catch (reason) {
+      setApiKeyError(errorMessage(reason));
+      return false;
+    } finally {
+      setApiKeyBusyProvider(null);
+    }
+  };
+
+  const handleRemoveApiKey = async (providerId: string) => {
+    if (apiKeyBusyProvider || typeof pluginApiKeys?.remove !== "function") return;
+    setApiKeyBusyProvider(providerId);
+    setApiKeyError(null);
+    try {
+      const next = await pluginApiKeys.remove(providerId);
+      if (Array.isArray(next)) setApiKeyAccounts(next);
+    } catch (reason) {
+      setApiKeyError(errorMessage(reason));
+    } finally {
+      setApiKeyBusyProvider(null);
+    }
+  };
+
   const handleToggleDisablePlugin = (item: CatalogItem) => {
     const nextDisabled = !isCatalogDisabled(item);
     setMarketplacePluginDisabled(item.name, nextDisabled);
@@ -760,6 +832,9 @@ export function SkillsView({ projectPath, initialAgent }: { projectPath: string 
           oauthConfigBusy={googleOAuthConfigBusy}
           signingIn={googleAuthBusy}
           authError={googleAuthError}
+          apiKeyAccounts={apiKeyAccounts}
+          apiKeyBusyProvider={apiKeyBusyProvider}
+          apiKeyError={apiKeyError}
           mcpRow={matchedMcpRow}
           mcpStatus={matchedMcpStatus}
           mcpBusy={mcpBusy}
@@ -779,6 +854,8 @@ export function SkillsView({ projectPath, initialAgent }: { projectPath: string 
           onSignOutAccount={(email) => void handleSignOutGoogleAccount(email)}
           onSaveOAuthConfig={handleSaveGoogleOAuthConfig}
           onClearOAuthConfig={() => void handleClearGoogleOAuthConfig()}
+          onSaveApiKey={handleSaveApiKey}
+          onRemoveApiKey={(providerId) => void handleRemoveApiKey(providerId)}
           onMcpSignIn={() => matchedMcpRow && void startMcpSignIn(matchedMcpRow)}
           onMcpSignOut={() => matchedMcpRow && void startMcpSignOut(matchedMcpRow)}
           onMcpCheck={() => matchedMcpRow && checkMcpServer(matchedMcpRow.key)}
@@ -2148,6 +2225,107 @@ function PluginMcpCard({
   );
 }
 
+/** Bordered API-key provider card (e.g. ncbi, openalex, openfda) shown in the Accounts tab. */
+function PluginApiKeyCard({
+  spec,
+  saved,
+  busy,
+  onSave,
+  onRemove,
+}: {
+  spec: PluginApiKeySpec;
+  saved: PluginApiKeyAccount | undefined;
+  busy: boolean;
+  onSave: (providerId: string, apiKey: string) => Promise<boolean>;
+  onRemove: (providerId: string) => void;
+}) {
+  const [draftKey, setDraftKey] = useState("");
+  const connected = !!saved;
+
+  const submit = async () => {
+    const trimmed = draftKey.trim();
+    if (!trimmed || busy) return;
+    const ok = await onSave(spec.providerId, trimmed);
+    if (ok) setDraftKey("");
+  };
+
+  return (
+    <div
+      data-testid={`plugin-apikey-card-${spec.providerId}`}
+      className="flex flex-col gap-4 rounded-xl border border-hairline bg-veil-card/40 p-4 sm:flex-row sm:items-center sm:justify-between"
+    >
+      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-sm font-semibold text-foreground">{spec.label}</span>
+          <span className="rounded bg-veil-raised px-1.5 py-0.5 font-mono text-3xs font-medium uppercase tracking-wide text-muted-foreground">
+            API KEY
+          </span>
+          {connected && (
+            <span className="rounded bg-add/15 px-1.5 py-0.5 font-mono text-3xs font-medium uppercase tracking-wide text-add">
+              CONNECTED
+            </span>
+          )}
+        </div>
+        <p className="text-xs leading-relaxed text-muted-foreground">{spec.summary}</p>
+        <p className="text-xs leading-relaxed text-muted-foreground">{spec.instructions}</p>
+        <button
+          type="button"
+          onClick={() => openExternalLink(spec.getKeyUrl)}
+          className="inline-flex w-fit items-center gap-1 text-xs font-medium text-accent outline-none hover:underline focus-visible:underline"
+        >
+          <span>Get API key</span>
+          <ExternalLink aria-hidden className="size-3" />
+        </button>
+        <p className="text-xs text-faint">Domains: {spec.domains.join(", ")}</p>
+      </div>
+
+      <div className="flex shrink-0 items-center gap-2">
+        {connected ? (
+          <>
+            <span className="rounded-full border border-hairline bg-veil-raised/60 px-3 py-1 font-mono text-xs text-muted-foreground">
+              {saved.maskedKey}
+            </span>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => onRemove(spec.providerId)}
+              className="inline-flex h-8 items-center rounded-full border border-hairline bg-transparent px-3.5 text-xs font-medium text-foreground outline-none transition-colors hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-ring/40 disabled:opacity-50"
+            >
+              Sign out
+            </button>
+          </>
+        ) : (
+          <>
+            <input
+              type="password"
+              value={draftKey}
+              onChange={(event) => setDraftKey(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") {
+                  event.preventDefault();
+                  void submit();
+                }
+              }}
+              placeholder="Paste key"
+              aria-label={`Paste ${spec.label} API key`}
+              disabled={busy}
+              className="h-8 w-40 rounded-full border border-hairline bg-background/60 px-3 text-xs text-foreground placeholder:text-faint outline-none transition-colors focus:border-ring focus:ring-2 focus:ring-ring/30 disabled:opacity-50"
+            />
+            <Button
+              size="sm"
+              disabled={busy || !draftKey.trim()}
+              onClick={() => void submit()}
+              className="h-8 rounded-full px-3.5 text-xs font-medium"
+            >
+              {busy ? "Saving…" : "Sign in"}
+            </Button>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
 /** In-page plugin detail screen with breadcrumb, prompts, Overview/Accounts/Skills/Permissions tabs, context usage, and three-dot Disable/Remove menu. */
 function PluginDetailPage({
   item,
@@ -2159,6 +2337,9 @@ function PluginDetailPage({
   oauthConfigBusy,
   signingIn,
   authError,
+  apiKeyAccounts,
+  apiKeyBusyProvider,
+  apiKeyError,
   mcpRow,
   mcpStatus,
   mcpBusy,
@@ -2172,6 +2353,8 @@ function PluginDetailPage({
   onSignOutAccount,
   onSaveOAuthConfig,
   onClearOAuthConfig,
+  onSaveApiKey,
+  onRemoveApiKey,
   onMcpSignIn,
   onMcpSignOut,
   onMcpCheck,
@@ -2188,6 +2371,9 @@ function PluginDetailPage({
   oauthConfigBusy: boolean;
   signingIn: boolean;
   authError: string | null;
+  apiKeyAccounts: readonly PluginApiKeyAccount[];
+  apiKeyBusyProvider: string | null;
+  apiKeyError: string | null;
   mcpRow: McpServerRow | null;
   mcpStatus?: McpStatus | "checking";
   mcpBusy: boolean;
@@ -2201,6 +2387,8 @@ function PluginDetailPage({
   onSignOutAccount: (email: string) => void;
   onSaveOAuthConfig: (clientId: string, clientSecret: string | null) => Promise<boolean>;
   onClearOAuthConfig: () => void;
+  onSaveApiKey: (providerId: string, apiKey: string) => Promise<boolean>;
+  onRemoveApiKey: (providerId: string) => void;
   onMcpSignIn: () => void;
   onMcpSignOut: () => void;
   onMcpCheck: () => void;
@@ -2213,6 +2401,7 @@ function PluginDetailPage({
   const [agentsOpen, setAgentsOpen] = useState(true);
   const [rulesOpen, setRulesOpen] = useState(true);
   const [hooksOpen, setHooksOpen] = useState(true);
+  const [uiPluginsOpen, setUiPluginsOpen] = useState(true);
   const [mcpServersOpen, setMcpServersOpen] = useState(true);
   const [skillsBreakdownOpen, setSkillsBreakdownOpen] = useState(false);
   const [rulesBreakdownOpen, setRulesBreakdownOpen] = useState(false);
@@ -2226,13 +2415,19 @@ function PluginDetailPage({
   const hasRemoteMcp = detail.mcpServers.some(
     (server) => server.url.startsWith("http://") || server.url.startsWith("https://"),
   );
-  const hasAccountsTab = !!detail.auth || item.name === "gemini-api" || (added && hasRemoteMcp) || !!item.mcp || !!mcpRow;
+  const hasAccountsTab =
+    !!detail.auth ||
+    item.name === "gemini-api" ||
+    (added && (hasRemoteMcp || detail.apiKeys.length > 0)) ||
+    !!item.mcp ||
+    !!mcpRow;
   const hasSkillsTab = detail.commands.length > 0;
   const hasAgentsTab = detail.agents.length > 0;
   const hasRulesTab = detail.rules.length > 0;
   const hasHooksTab = detail.hooks.length > 0;
   const hasUiPluginsTab = detail.uiPlugins.length > 0;
-  const hasPermissionsTab = !!detail.auth || item.name === "gemini-api" || (added && hasMcpTab);
+  const hasPermissionsTab =
+    !!detail.auth || item.name === "gemini-api" || (added && (hasMcpTab || detail.apiKeys.length > 0));
   const showDeveloper =
     (BUILD_WITH_GOOGLE_PLUGIN_NAMES.has(item.name) || DESIGN_CREATIVE_MEDIA_PLUGIN_NAMES.has(item.name)) &&
     !!detail.developer;
@@ -2256,8 +2451,8 @@ function PluginDetailPage({
         ...(hasAgentsTab ? ([["agents", "Agents"]] as const) : []),
         ...(hasRulesTab ? ([["rules", "Rules"]] as const) : []),
         ...(hasHooksTab ? ([["hooks", "Hooks"]] as const) : []),
-        ...(hasUiPluginsTab ? ([["ui-plugins", "UI Plugins"]] as const) : []),
         ...(hasPermissionsTab ? ([["permissions", "Permissions"]] as const) : []),
+        ...(hasUiPluginsTab ? ([["ui-plugins", "UI Plugins"]] as const) : []),
       ] as const),
     [hasAccountsTab, hasSkillsTab, hasMcpTab, hasAgentsTab, hasRulesTab, hasHooksTab, hasUiPluginsTab, hasPermissionsTab],
   );
@@ -2692,6 +2887,39 @@ function PluginDetailPage({
               </section>
             )}
 
+            {/* Collapsible UI plugins section */}
+            {detail.uiPlugins.length > 0 && (
+              <section className="mt-7" aria-label="UI plugins">
+                <button
+                  type="button"
+                  aria-expanded={uiPluginsOpen}
+                  onClick={() => setUiPluginsOpen((open) => !open)}
+                  className="-mx-1.5 inline-flex items-center gap-2 rounded-lg px-1.5 py-1 text-left outline-none transition-colors hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/40"
+                >
+                  <span className="text-base font-semibold text-foreground">UI plugins</span>
+                  <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-veil-raised px-1.5 text-xs font-medium tabular-nums text-muted-foreground">
+                    {detail.uiPlugins.length}
+                  </span>
+                  {uiPluginsOpen ? (
+                    <ChevronDown aria-hidden className="size-4 text-faint" />
+                  ) : (
+                    <ChevronRight aria-hidden className="size-4 text-faint" />
+                  )}
+                </button>
+
+                {uiPluginsOpen && (
+                  <div className="mt-3 flex flex-col gap-3">
+                    {detail.uiPlugins.map((panel) => (
+                      <div key={panel.name} className="flex items-baseline gap-3 text-sm">
+                        <span className="shrink-0 font-semibold text-foreground">{panel.name}</span>
+                        <span className="min-w-0 flex-1 truncate text-muted-foreground">{panel.description}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </section>
+            )}
+
             {/* Multi-segment Context usage bar (shown when plugin is added or on Gemini API reference) */}
             {(added || item.name === "gemini-api") && (
             <section className="mt-8" aria-label="Context usage">
@@ -2865,6 +3093,24 @@ function PluginDetailPage({
                 onSaveOAuthConfig={onSaveOAuthConfig}
                 onClearOAuthConfig={onClearOAuthConfig}
               />
+            ) : detail.apiKeys.length > 0 ? (
+              <div className="flex flex-col gap-3" data-testid="plugin-apikey-accounts">
+                {detail.apiKeys.map((spec) => (
+                  <PluginApiKeyCard
+                    key={spec.providerId}
+                    spec={spec}
+                    saved={apiKeyAccounts.find((entry) => entry.providerId === spec.providerId)}
+                    busy={apiKeyBusyProvider === spec.providerId}
+                    onSave={onSaveApiKey}
+                    onRemove={onRemoveApiKey}
+                  />
+                ))}
+                {apiKeyError && (
+                  <p role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 text-xs text-destructive">
+                    {apiKeyError}
+                  </p>
+                )}
+              </div>
             ) : hasNoSignInMcp ? (
               <div className="flex flex-col gap-2.5">
                 {detail.mcpServers.map((server) => (
