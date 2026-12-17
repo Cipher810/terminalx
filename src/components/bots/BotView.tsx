@@ -68,14 +68,14 @@ import type { Bot } from "@/types/bots";
 import type { NeedsYouEntry } from "@/types/botItems";
 import type { SessionEntry } from "@/types/session";
 import { BotAvatar } from "./BotAvatar";
-import { OrcaBotAvatar } from "./OrcaBotAvatar";
+import { OrcaBotAvatar } from "./BotMascotAvatar";
 import { botChatTitle } from "./BotChatRow";
 import { HandoffStrip, TeamBriefEditor } from "./BotHandoffs";
 import { BotInspectorPanel, startedRows, type InspectorDrawer } from "./BotInspectorPanel";
 import { BotItemPage } from "./BotItemPage";
 import { BotMenu } from "./BotMenu";
 import { RunPlanCards } from "./BotRuns";
-import { OrcaBotDetailSettings } from "@/components/settings/OrcaBotDetailSettings";
+import { OrcaBotDetailSettings } from "@/components/settings/BotDetailSettings";
 import { waited } from "./NeedsYou";
 
 export { startedRows };

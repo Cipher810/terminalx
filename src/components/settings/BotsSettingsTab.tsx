@@ -12,9 +12,9 @@ import {
 } from "@/icons";
 import { setBotsSidebarSkipped } from "@/components/bots/BotsSidebarSection";
 import { NewBotModal } from "@/components/bots/NewBotModal";
-import { OrcaBotAvatar } from "@/components/bots/OrcaBotAvatar";
+import { OrcaBotAvatar } from "@/components/bots/BotMascotAvatar";
 import { BotAppLogo } from "./BotAppLogo";
-import { OrcaBotDetailSettings } from "./OrcaBotDetailSettings";
+import { OrcaBotDetailSettings } from "./BotDetailSettings";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/controls";
 import { useAccount } from "@/lib/account";

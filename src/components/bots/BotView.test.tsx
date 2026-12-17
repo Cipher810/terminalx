@@ -119,7 +119,7 @@ vi.mock("@/components/session/SessionView", () => ({
 vi.mock("@/components/bots/BotDuties", () => ({ BotDuties: ({ bot }: { bot: Bot }) => <div data-testid="bot-duties">{bot.name}'s duties</div> }));
 vi.mock("@/components/ui/tooltip", () => ({ WithTooltip: ({ children }: { children: ReactNode }) => children }));
 vi.mock("./BotSettings", () => ({ BotSettings: ({ bot }: { bot: Bot }) => <div data-testid="bot-settings">{bot.id}</div> }));
-vi.mock("@/components/settings/OrcaBotDetailSettings", () => ({
+vi.mock("@/components/settings/BotDetailSettings", () => ({
   OrcaBotDetailSettings: ({ bot }: { bot: Bot }) => <div data-testid="bot-settings">{bot.id}</div>,
 }));
 vi.mock("./BotMenu", () => ({ BotMenu: ({ bot }: { bot: Bot }) => <button type="button" data-testid="bot-menu">{bot.name}'s menu</button> }));

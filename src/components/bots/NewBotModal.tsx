@@ -33,7 +33,7 @@ import {
   defaultAvatarForRole,
   setBotAvatarId,
   type OrcaAvatarId,
-} from "./OrcaBotAvatar";
+} from "./BotMascotAvatar";
 import { useCloudChoices, useMachineChoices } from "./useBotPlace";
 
 type OpenMenu = null | "avatar" | "host" | "agent" | "project" | "template" | "permissions";

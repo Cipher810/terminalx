@@ -2,7 +2,7 @@ import type { ComponentType } from "react";
 import { BookOpen, Bot as BotIcon, ClipboardList, Cloud, Compass, Eye, FlaskConical, Laptop, MapPin, PenTool, Rocket, Server, ShieldCheck } from "@/icons";
 import { runsOnPlace, type BotRunsOn } from "@/types/bots";
 import { cn } from "@/lib/cn";
-import { OrcaBotAvatar } from "./OrcaBotAvatar";
+import { OrcaBotAvatar } from "./BotMascotAvatar";
 
 /** A role's mark: its icon and colour. Each of the 8 built-in roles has its own subtle tinted palette. */
 const ROLE_MARKS: Record<string, { icon: ComponentType<{ className?: string }>; tone: string }> = {

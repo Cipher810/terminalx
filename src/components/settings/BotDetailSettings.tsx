@@ -29,7 +29,7 @@ import {
   Zap,
 } from "@/icons";
 import { AgentMark } from "@/components/AgentMark";
-import { ORCA_AVATARS, OrcaBotAvatar, setBotAvatarId, useBotAvatarId } from "@/components/bots/OrcaBotAvatar";
+import { ORCA_AVATARS, OrcaBotAvatar, setBotAvatarId, useBotAvatarId } from "@/components/bots/BotMascotAvatar";
 import { accessLabel } from "@/components/bots/botLabels";
 import { usePlaceName } from "@/components/bots/useBotPlace";
 import { supportsFastMode } from "@/components/chat/FastModeControls";
