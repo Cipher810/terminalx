@@ -273,7 +273,7 @@ function CustomizationsScreen() {
                     { color: active ? palette.ink : palette.muted },
                   ]}
                 >
-                  {chip.label} · {chip.count}
+                  {chip.count > 0 ? `${chip.label} · ${chip.count}` : chip.label}
                 </Text>
               </Pressable>
             );
@@ -571,10 +571,14 @@ function CustomizationsScreen() {
               <Text style={[styles.sectionTitle, { color: palette.ink }]}>
                 {state.skills.length > 0 ? `Skills · ${state.skills.length}` : "Skills"}
               </Text>
-              <Text style={[styles.sectionMeta, { color: palette.faint }]}>
-                {enabledSkillsCount} enabled
-                {budget ? ` · ${formatCompactTokens(budget.skillsTokens)} tok` : ""}
-              </Text>
+              {state.skills.length > 0 || budget ? (
+                <Text style={[styles.sectionMeta, { color: palette.faint }]}>
+                  {[
+                    enabledSkillsCount > 0 ? `${enabledSkillsCount} enabled` : null,
+                    budget ? `${formatCompactTokens(budget.skillsTokens)} tok` : null,
+                  ].filter(Boolean).join(" · ")}
+                </Text>
+              ) : null}
             </View>
 
             {state.skills.length === 0 && !state.loading ? (
@@ -744,7 +748,7 @@ function CustomizationsScreen() {
           <Lock size={12} color={palette.faint} />
           <Text style={[styles.securityNoteText, { color: palette.faint }]}>
             {state.canDrive ? "" : "This phone can only look. "}
-            MCP credentials and local host file paths stay on {hostName}.
+            MCP credentials and local machine file paths stay on {hostName}.
           </Text>
         </View>
       </ScrollView>

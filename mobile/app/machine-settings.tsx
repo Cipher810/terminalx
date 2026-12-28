@@ -252,13 +252,13 @@ function ConnectedMachineSettingsScreen() {
 
         {updater?.currentVersion ? (
           <View
-            accessibilityLabel={`Host version ${updater.currentVersion}`}
+            accessibilityLabel={`Machine version ${updater.currentVersion}`}
             style={[
               styles.versionBadge,
             ]}
           >
             <Text style={[styles.versionBadgeText, { color: palette.muted }]}>
-              {isCompactFoldable ? `v${updater.currentVersion}` : `Host v${updater.currentVersion}`}
+              {`v${updater.currentVersion}`}
             </Text>
           </View>
         ) : null}
@@ -769,7 +769,7 @@ function ConnectedMachineSettingsScreen() {
               <Text style={[styles.sectionTitle, { color: palette.ink }]}>
                 Paired devices · {admin.devices.devices.length}
               </Text>
-              <Text style={[styles.sectionMeta, { color: palette.faint }]}>Host access</Text>
+              <Text style={[styles.sectionMeta, { color: palette.faint }]}>Machine access</Text>
             </View>
 
             <Card>
@@ -920,7 +920,7 @@ function ConnectedMachineSettingsScreen() {
         {/* 5. Host App Updates */}
         {updater && updaterMeta && admin.supported !== false ? (
           <View style={styles.section} testID="machine-updater-section">
-            <Text style={[styles.sectionTitle, { color: palette.ink }]}>Host app updates</Text>
+            <Text style={[styles.sectionTitle, { color: palette.ink }]}>Machine app updates</Text>
 
             <Card style={styles.updaterCard}>
               <View style={styles.updaterHeader}>

@@ -997,7 +997,6 @@ const styles = StyleSheet.create({
   subBox: {
     padding: 12,
     borderRadius: 12,
-    borderWidth: StyleSheet.hairlineWidth,
     gap: 10,
   },
   chipWrap: { flexDirection: "row", flexWrap: "wrap", gap: 6 },

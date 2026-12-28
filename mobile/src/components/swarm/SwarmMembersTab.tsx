@@ -700,9 +700,9 @@ export function SwarmMembersTab({
               testID="swarm-add-worker-submit"
               label={
                 mutating
-                  ? "Spawning…"
+                  ? "Adding…"
                   : newName.trim()
-                    ? `Spawn @${newName.trim().replace(/^@+/, "")}`
+                    ? `Add @${newName.trim().replace(/^@+/, "")}`
                     : "Start agent"
               }
               icon={(color) => <Plus size={17} color={color} strokeWidth={2.4} />}

@@ -326,7 +326,7 @@ export function HostResourcesSheet({
           <View style={styles.headerCopy}>
             <View style={styles.titleRow}>
               <Text accessibilityRole="header" style={[styles.title, { color: palette.ink }]}>
-                Host resources
+                Machine resources
               </Text>
               <View
                 testID="host-resources-scope-badge"
@@ -392,7 +392,7 @@ export function HostResourcesSheet({
         >
           {unsupported ? (
             <EmptyState
-              title="Host resources unavailable"
+              title="Machine resources unavailable"
               detail={STATS_RESOURCES_UNAVAILABLE_MESSAGE}
               icon={(color) => <Cpu size={28} color={color} />}
             />
@@ -402,10 +402,10 @@ export function HostResourcesSheet({
               <View style={styles.filterRow}>
                 {(
                   [
-                    { id: "all", label: `All (${counts.all})` },
-                    { id: "agents", label: `${counts.agents} live agents` },
-                    { id: "orphaned", label: `${counts.orphaned} orphaned` },
-                    { id: "shells", label: `${counts.shells} shells` },
+                    { id: "all", label: counts.all > 0 ? `All (${counts.all})` : "All" },
+                    { id: "agents", label: counts.agents > 0 ? `${counts.agents} live agents` : "Live agents" },
+                    { id: "orphaned", label: counts.orphaned > 0 ? `${counts.orphaned} orphaned` : "Orphaned" },
+                    { id: "shells", label: counts.shells > 0 ? `${counts.shells} shells` : "Shells" },
                   ] as const
                 ).map((chip) => {
                   const selected = filter === chip.id;
@@ -698,7 +698,7 @@ export function HostResourcesSheet({
                   <View style={styles.appGrid}>
                     <View style={styles.appStat}>
                       <Text style={[styles.appStatLabel, { color: palette.muted }]}>
-                        Host process
+                        Main process
                       </Text>
                       <Text style={[styles.appStatValue, styles.tabular, { color: palette.ink }]}>
                         {`${formatCpuPercent(resources.app.mainCpuPercent)} · ${formatMemoryMb(resources.app.mainMemoryMb)}`}
